@@ -1,0 +1,7 @@
+{
+    "files.associations": {
+        "cstdarg": "cpp",
+        "chrono": "cpp",
+        "complex": "cpp"
+    }
+}

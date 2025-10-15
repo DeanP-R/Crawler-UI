@@ -1,0 +1,7 @@
+# Request: relative move in robot local frame (meters)
+float64 x
+float64 y
+---
+# Response: confirmation
+bool success
+string message

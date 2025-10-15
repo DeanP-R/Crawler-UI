@@ -1,0 +1,9 @@
+path_planner:
+  ros__parameters:
+    k_p: 0.6
+    k_d: 0.25
+    k_yaw: 0.8
+    goal_tolerance: 0.05
+    max_speed: 0.2
+    max_yaw_rate: 0.6
+    alpha: 0.2
