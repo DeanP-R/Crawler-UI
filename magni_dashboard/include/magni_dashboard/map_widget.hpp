@@ -4,7 +4,7 @@
 #include <QWidget>
 #include <QImage>
 #include <QMutex>
-#include "magni_dashboard/ros_interface.hpp"
+#include <nav_msgs/msg/occupancy_grid.hpp>
 
 class MapWidget : public QWidget
 {
@@ -13,7 +13,7 @@ public:
   explicit MapWidget(QWidget *parent = nullptr);
 
 public slots:
-  void updateMap(nav_msgs::msg::OccupancyGrid::SharedPtr msg);
+  void updateMap(nav_msgs::msg::OccupancyGrid::ConstSharedPtr msg);
 
 protected:
   void paintEvent(QPaintEvent *event) override;

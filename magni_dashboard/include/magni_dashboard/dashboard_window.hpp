@@ -2,26 +2,17 @@
 #define MAGNI_DASHBOARD_WINDOW_HPP
 
 #include <QMainWindow>
-#include <QPlainTextEdit>
-#include "magni_dashboard/ros_interface.hpp"
-#include "magni_dashboard/telemetry_panel.hpp"
-#include "magni_dashboard/health_panel.hpp"
-#include "magni_dashboard/map_widget.hpp"
+#include <rclcpp/rclcpp.hpp>
 
 class DashboardWindow : public QMainWindow
 {
-  Q_OBJECT
 public:
-  explicit DashboardWindow(std::shared_ptr<RosInterface> ros, QWidget *parent = nullptr);
-  ~DashboardWindow();
-  void appendLog(const QString &msg);
+  explicit DashboardWindow(const rclcpp::Node::SharedPtr &node);
+  ~DashboardWindow() override;
 
 private:
-  std::shared_ptr<RosInterface> ros_;
-  TelemetryPanel *telemetry_;
-  HealthPanel *health_;
-  MapWidget *map_;
-  QPlainTextEdit *log_console_;
+  class Dashboard;
+  std::unique_ptr<Dashboard> dashboard_;
 };
 
 #endif
