@@ -1,0 +1,41 @@
+x-ros-settings: &ros-settings
+  image: osir-crawler:humble
+  network_mode: host
+  ipc: host
+  init: true
+  user: "${OSIR_UID:-1000}:${OSIR_GID:-1000}"
+
+x-ros-environment: &ros-environment
+  HOME: /tmp
+  ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-0}"
+  ROS_LOCALHOST_ONLY: "${ROS_LOCALHOST_ONLY:-0}"
+  RMW_IMPLEMENTATION: "${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}"
+
+services:
+  dashboard:
+    <<: *ros-settings
+    build: .
+    hostname: "${OSIR_HOSTNAME:-osir-crawler}"
+    environment:
+      <<: *ros-environment
+      OSIR_JOY_SOURCE: "${OSIR_JOY_SOURCE:-}"
+      DISPLAY: "${DISPLAY:-:0}"
+      XAUTHORITY: /run/osir-xauthority
+      QT_QPA_PLATFORM: xcb
+      QT_XCB_GL_INTEGRATION: none
+      QT_X11_NO_MITSHM: "1"
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+      - ${XAUTHORITY:-/dev/null}:/run/osir-xauthority:ro
+
+  ekf:
+    <<: *ros-settings
+    profiles: [state-estimation]
+    environment: *ros-environment
+    command: ["ros2", "launch", "x6_state_estimation", "ekf_localization.launch.py"]
+
+  planner:
+    <<: *ros-settings
+    profiles: [state-estimation]
+    environment: *ros-environment
+    command: ["ros2", "launch", "x6_state_estimation", "path_planner.launch.py"]

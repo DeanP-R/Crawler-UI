@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!docker/
+!docker/entrypoint.sh
+!magni_dashboard/
+!magni_dashboard/**
+!x6_state_estimation/
+!x6_state_estimation/**
+**/__pycache__
+**/.vscode

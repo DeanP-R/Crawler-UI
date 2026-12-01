@@ -1,6 +1,9 @@
 #include "magni_dashboard/tower_widget.hpp"
 
+#include <QFile>
+#include <QImage>
 #include <QPainter>
+#include <QTextStream>
 #include <QPolygonF>
 #include <QVector3D>
 #include <algorithm>
@@ -110,6 +113,145 @@ private:
   QPointF center_;
   double focal_;
 };
+
+struct CrawlerMesh
+{
+  std::vector<QVector3D> vertices;
+  std::vector<std::array<int, 3>> faces;
+};
+
+CrawlerMesh loadCrawlerMesh()
+{
+  QFile file(QStringLiteral(":/models/Assembly R3.obj"));
+  if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    return {};
+  }
+
+  CrawlerMesh mesh;
+  QTextStream input(&file);
+  while (!input.atEnd()) {
+    const auto line = input.readLine();
+    const auto fields = line.split(' ', Qt::SkipEmptyParts);
+    if (fields.size() != 4) {
+      continue;
+    }
+    if (fields[0] == "v") {
+      mesh.vertices.emplace_back(fields[1].toFloat(), fields[2].toFloat(), fields[3].toFloat());
+    } else if (fields[0] == "f") {
+      // Assembly R3 exports triangles with positive, vertex-only indices.
+      const std::array<int, 3> face{
+        fields[1].toInt() - 1, fields[2].toInt() - 1, fields[3].toInt() - 1};
+      if (std::all_of(face.begin(), face.end(), [&](int index) {
+        return index >= 0 && static_cast<std::size_t>(index) < mesh.vertices.size();
+      })) {
+        mesh.faces.push_back(face);
+      }
+    }
+  }
+  if (mesh.faces.empty()) {
+    return {};
+  }
+
+  auto low = mesh.vertices.front();
+  auto high = low;
+  for (const auto &vertex : mesh.vertices) {
+    low = {std::min(low.x(), vertex.x()), std::min(low.y(), vertex.y()),
+      std::min(low.z(), vertex.z())};
+    high = {std::max(high.x(), vertex.x()), std::max(high.y(), vertex.y()),
+      std::max(high.z(), vertex.z())};
+  }
+
+  // The export lies in the XY plane with +Y forward and the wheels on the -Z side.
+  const auto center = (low + high) / 2;
+  constexpr float metres_per_unit = 0.01f;
+  for (auto &vertex : mesh.vertices) {
+    vertex = QVector3D(vertex.x() - center.x(), vertex.y() - center.y(),
+      vertex.z() - low.z()) * metres_per_unit;
+  }
+  return mesh;
+}
+
+double edge(const QPointF &a, const QPointF &b, const QPointF &p)
+{
+  return (b.x() - a.x()) * (p.y() - a.y()) - (b.y() - a.y()) * (p.x() - a.x());
+}
+
+void drawCrawler(QPainter &painter, const Camera &camera, const QVector3D &crawler,
+  const QVector3D &normal, const QVector3D &forward, const QVector3D &left,
+  const QRect &viewport, bool previewing)
+{
+  static const auto mesh = loadCrawlerMesh();
+  struct ProjectedVertex
+  {
+    QPointF point;
+    double inverse_depth;
+  };
+  std::vector<ProjectedVertex> projected;
+  projected.reserve(mesh.vertices.size());
+  QRectF bounds;
+  for (const auto &vertex : mesh.vertices) {
+    const auto world = crawler - left * vertex.x() + forward * vertex.y() + normal * vertex.z();
+    const auto point = camera.project(world);
+    if (!point) {
+      return;
+    }
+    bounds |= QRectF(*point, QSizeF(1, 1));
+    projected.push_back({*point, 1.0 / camera.depth(world)});
+  }
+
+  const auto region = bounds.toAlignedRect().intersected(viewport);
+  if (region.isEmpty()) {
+    return;
+  }
+  QImage image(region.size(), QImage::Format_ARGB32_Premultiplied);
+  image.fill(Qt::transparent);
+  std::vector<float> depth(static_cast<std::size_t>(region.width()) * region.height());
+
+  const auto light = QVector3D(-0.35f, -0.45f, 1.0f).normalized();
+  const QColor base(previewing ? "#7cd7c5" : "#d6b189");
+  for (const auto &face : mesh.faces) {
+    const auto &a = projected[face[0]];
+    const auto &b = projected[face[1]];
+    const auto &c = projected[face[2]];
+    const double area = edge(a.point, b.point, c.point);
+    if (std::abs(area) < 1e-6) {
+      continue;
+    }
+    const auto &origin = mesh.vertices[face[0]];
+    const auto face_normal = QVector3D::normal(mesh.vertices[face[1]] - origin,
+      mesh.vertices[face[2]] - origin);
+    const double shade = 0.40 + 0.60 * std::abs(QVector3D::dotProduct(face_normal, light));
+    const auto colour = qRgb(base.red() * shade, base.green() * shade, base.blue() * shade);
+    const int min_x = std::max(region.left(),
+      static_cast<int>(std::floor(std::min({a.point.x(), b.point.x(), c.point.x()}))));
+    const int max_x = std::min(region.right(),
+      static_cast<int>(std::floor(std::max({a.point.x(), b.point.x(), c.point.x()}))));
+    const int min_y = std::max(region.top(),
+      static_cast<int>(std::floor(std::min({a.point.y(), b.point.y(), c.point.y()}))));
+    const int max_y = std::min(region.bottom(),
+      static_cast<int>(std::floor(std::max({a.point.y(), b.point.y(), c.point.y()}))));
+    for (int y = min_y; y <= max_y; ++y) {
+      auto *pixels = reinterpret_cast<QRgb *>(image.scanLine(y - region.top()));
+      auto *depth_row = depth.data() + (y - region.top()) * region.width();
+      for (int x = min_x; x <= max_x; ++x) {
+        const QPointF point(x + 0.5, y + 0.5);
+        const double u = edge(b.point, c.point, point) / area;
+        const double v = edge(c.point, a.point, point) / area;
+        const double w = edge(a.point, b.point, point) / area;
+        if (u >= 0 && v >= 0 && w >= 0) {
+          const float inverse_depth =
+            u * a.inverse_depth + v * b.inverse_depth + w * c.inverse_depth;
+          const int column = x - region.left();
+          if (inverse_depth > depth_row[column]) {
+            depth_row[column] = inverse_depth;
+            pixels[column] = colour;
+          }
+        }
+      }
+    }
+  }
+  painter.drawImage(region.topLeft(), image);
+}
 
 struct Panel
 {
@@ -404,24 +546,9 @@ void TowerWidget::paintEvent(QPaintEvent *)
     return;
   }
 
-  const auto left = up * std::sin(heading) - side * std::cos(heading);
-  const std::array<QPointF, 5> outline{{{0.42, 0}, {0.14, 0.23}, {-0.31, 0.23},
-    {-0.31, -0.23}, {0.14, -0.23}}};
-  QPolygonF robot;
-  for (const auto &corner : outline) {
-    const auto offset = forward * corner.x() + left * corner.y();
-    const double arc_offset = QVector3D::dotProduct(offset, side);
-    if (const auto screen = camera.project(surface(azimuth + arc_offset / radius,
-        offset.z(), radius + 0.11))) {
-      robot << *screen;
-    }
-  }
-  if (robot.size() == 5 && displayed.height >= 0.0 && displayed.height <= tower_height_) {
-    painter.setPen(QPen(QColor("#fff0cf"), 1.5));
-    painter.setBrush(QColor(previewing ? "#7cd7c5" : "#eaa85b"));
-    painter.drawPolygon(robot);
-    painter.setPen(QColor("#17242f"));
-    painter.drawText(robot.boundingRect(), Qt::AlignCenter, previewing ? "Preview" : "OSIR");
+  if (displayed.height >= 0.0 && displayed.height <= tower_height_) {
+    const auto left = up * std::sin(heading) - side * std::cos(heading);
+    drawCrawler(painter, camera, crawler, normal, forward, left, rect(), previewing);
   }
 
   drawAzimuthDial(painter, azimuth, previewing, has_pose);

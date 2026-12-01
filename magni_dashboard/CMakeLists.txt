@@ -20,6 +20,7 @@ find_package(Qt5 REQUIRED COMPONENTS Widgets)
 add_executable(dashboard
   src/dashboard_main.cpp
   src/dashboard_window.cpp
+  src/controller_input.cpp
   src/map_widget.cpp
   src/tower_widget.cpp
   src/branding.qrc

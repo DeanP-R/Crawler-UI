@@ -1,0 +1,13 @@
+services:
+  dashboard:
+    group_add:
+      - "${OSIR_INPUT_GID:?Set OSIR_INPUT_GID to the Linux input group ID}"
+    volumes:
+      - type: bind
+        source: /dev/input
+        target: /dev/input
+        read_only: true
+        bind:
+          create_host_path: false
+    device_cgroup_rules:
+      - "c 13:* r"

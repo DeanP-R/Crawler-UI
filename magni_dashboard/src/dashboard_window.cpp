@@ -1,11 +1,10 @@
 #include "magni_dashboard/dashboard_window.hpp"
 #include "magni_dashboard/map_widget.hpp"
 #include "magni_dashboard/tower_widget.hpp"
+#include "controller_input.hpp"
 
 #include <QApplication>
-#include <QDir>
 #include <QDoubleSpinBox>
-#include <QFile>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QIcon>
@@ -86,22 +85,6 @@ QVBoxLayout *card(QGridLayout *grid, const QString &title, int row, int col, int
   return layout;
 }
 
-QString localController()
-{
-  const QDir devices("/sys/class/input");
-  for (const auto &device : devices.entryList({"js*"}, QDir::Dirs | QDir::NoDotAndDotDot)) {
-    QFile name(devices.filePath(device + "/device/name"));
-    if (name.open(QIODevice::ReadOnly)) {
-      const auto model = QString::fromUtf8(name.readAll()).trimmed();
-      if (model.contains("Logitech", Qt::CaseInsensitive) &&
-          model.contains("F310", Qt::CaseInsensitive)) {
-        return model + " · /dev/input/" + device;
-      }
-    }
-  }
-  return {};
-}
-
 QImage cameraImage(const sensor_msgs::msg::Image &msg)
 {
   QImage::Format format;
@@ -133,7 +116,7 @@ class DashboardWindow::Dashboard
 {
 public:
   Dashboard(DashboardWindow &window, const rclcpp::Node::SharedPtr &node)
-  : window_(window), node_(node)
+  : window_(window), node_(node), controller_(node)
   {
     createUi();
 
@@ -425,8 +408,8 @@ private:
 
   void refreshHardware()
   {
-    const auto hardware = localController();
-    hardware_label_->setText(hardware.isEmpty() ? "F310 not detected on this computer" : hardware);
+    hardware_label_->setText(controller_.connected() ? "Local controller connected" :
+      controller_.enabled() ? "Waiting for local controller" : "Local controller input disabled");
   }
 
   void refresh()
@@ -593,6 +576,7 @@ private:
 
   DashboardWindow &window_;
   rclcpp::Node::SharedPtr node_;
+  ControllerInput controller_;
   std::vector<rclcpp::SubscriptionBase::SharedPtr> subscriptions_;
   Feed<nav_msgs::msg::Odometry> odom_;
   Feed<geometry_msgs::msg::Twist> command_;
