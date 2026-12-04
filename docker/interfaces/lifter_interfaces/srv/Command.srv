@@ -1,0 +1,16 @@
+uint8 HOME=1
+uint8 MOVE_ABSOLUTE=2
+uint8 MOVE_RELATIVE=3
+uint8 TRACK=4
+uint8 HOLD=5
+uint8 STOP=6
+uint8 CLEAR=8
+uint8 STANDOFF=9
+uint8 CONFIRM=17
+uint8 command
+int32 value
+uint8 candidate_sequence
+---
+bool queued
+uint8 sequence
+string message

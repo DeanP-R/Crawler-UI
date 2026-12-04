@@ -1,0 +1,14 @@
+name: Dashboard image
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config -q
+      - run: OSIR_INPUT_GID=1000 docker compose -f compose.yaml -f docker/compose.controller.yaml config -q
+      - run: docker compose build dashboard
+      - run: docker compose run --rm --no-deps dashboard ros2 interface show lifter_interfaces/srv/Supervision

@@ -2,7 +2,7 @@
 
 Plug the Logitech F310 and Ethernet into the operator laptop, switch the F310 to **X**, and power on the crawler. Open **OSIR Dashboard.cmd** on Windows, or run `bash docker/run-dashboard.sh` on Ubuntu. Once provisioned, the Windows launcher can be used from a desktop shortcut. Start with the sticks centred and the right bumper released, then press and hold the right bumper to drive.
 
-The dashboard publishes ROS 2 `sensor_msgs/msg/Joy` on `/joy` from the operator laptop. On the crawler, `teleop_twist_joy` converts the input to `/cmd_teleop` and the command arbiter controls whether it reaches the motor controller. The dashboard stops sending active controller input when the controller disconnects. Use the crawler bring-up with `command_arbiter.require_joy=true` for manual operation so loss of joystick traffic disarms the crawler and prevents autonomous fallback. This image contains the two packages in this repository. The crawler hardware bring-up needs its own driver, controller, odometry and IMU packages.
+The dashboard publishes ROS 2 `sensor_msgs/msg/Joy` on `/joy` from the operator laptop. On the crawler, `teleop_twist_joy` converts the input to `/cmd_teleop` and the command arbiter controls whether it reaches the motor controller. The dashboard stops sending active controller input when the controller disconnects. Use the crawler bring-up with `command_arbiter.require_joy=true` for manual operation so loss of joystick traffic disarms the crawler and prevents autonomous fallback. This image contains the dashboard, the optional state-estimation package and the pinned lifter ROS interfaces. The crawler hardware bring-up needs its own driver, controller, odometry and IMU packages.
 
 ## One-time setup for the operator laptop
 
@@ -29,3 +29,30 @@ docker compose run --rm --no-deps dashboard ros2 topic info /joy -v
 During operator use, run the EKF and planner on the crawler. The image also contains both nodes for standalone development and testing, where they can be enabled with `docker compose --profile state-estimation up`.
 
 To move a built image between hosts with the same CPU architecture, use `docker save -o osir-crawler-humble.tar osir-crawler:humble` and `docker load -i osir-crawler-humble.tar`. Copy this checkout for the launchers and Compose files.
+
+## Lead screw lifter
+
+Rebuild the Docker image with the existing setup launcher after updating the checkout.
+The image includes the interface package from `lifter-protocol2.repos` at
+`275d7272d82ecfa15ddc2563bd865ad8c406701e`. The bridge runs separately on
+the crawler in the same ROS domain. The dashboard container needs no lifter
+serial device.
+
+The **Lifter** tab requires explicit **Arm**. Only one client can own the
+750 ms operator lease. The dashboard renews it every 150 ms while it has
+current telemetry and a working bridge connection. Closing the window sends
+a best-effort release. A killed or unresponsive dashboard loses its lease.
+Reconnecting requires explicit arming.
+
+**Home** produces a reference candidate. Confirm the candidate only after
+independently verifying the upper reference and backoff. Positioning and
+automatic tracking controls are disabled under the commissioning gates
+because this ROS interface has no gate readback. Standoff displays the last
+acknowledged local request while this dashboard owns the lease.
+
+**Lifter STOP** preempts pending lifter commands and is available without an
+operator lease. A queued service reply records dispatch. Firmware events
+report admission and operation outcomes. The motor status requires explicit
+drive-off evidence from the bridge and current telemetry. **Clear fault**
+requires a firmware fault and confirmed drive-off. Arm and home again after
+clearing. All 19 physical validation items remain open.

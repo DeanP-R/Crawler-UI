@@ -1,0 +1,11 @@
+uint8 ARM=1
+uint8 RENEW=2
+uint8 RELEASE=3
+uint8 operation
+string session
+string challenge
+---
+bool accepted
+string session
+string challenge
+string message

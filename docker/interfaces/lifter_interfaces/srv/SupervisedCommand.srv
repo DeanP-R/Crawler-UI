@@ -1,0 +1,8 @@
+string session
+uint8 command
+int32 value
+uint8 candidate_sequence
+---
+bool queued
+uint8 sequence
+string message

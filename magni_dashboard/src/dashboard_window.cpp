@@ -1,4 +1,5 @@
 #include "magni_dashboard/dashboard_window.hpp"
+#include "magni_dashboard/lifter_panel.hpp"
 #include "magni_dashboard/map_widget.hpp"
 #include "magni_dashboard/tower_widget.hpp"
 #include "controller_input.hpp"
@@ -304,6 +305,7 @@ private:
     map_->setMinimumHeight(210);
     map_layout->addWidget(map_, 1);
     tabs_->addTab(map_tab, "Map");
+    tabs_->addTab(createLifterPanel(node_), "Lifter");
   }
 
   void createTowerTab()

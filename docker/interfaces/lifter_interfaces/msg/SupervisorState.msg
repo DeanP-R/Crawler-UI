@@ -1,0 +1,9 @@
+uint8 DISARMED=0
+uint8 ARMED=1
+uint8 LEASE_EXPIRED=2
+uint8 STOP_PENDING=3
+uint8 FAULTED=4
+builtin_interfaces/Time stamp
+uint8 state
+bool drive_off_confirmed
+string reason

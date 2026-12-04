@@ -3,6 +3,7 @@ FROM ros:humble-ros-base
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 WORKDIR /opt/osir_ws
 
+COPY docker/interfaces/lifter_interfaces src/lifter_interfaces
 COPY magni_dashboard/package.xml src/magni_dashboard/package.xml
 COPY x6_state_estimation/package.xml src/x6_state_estimation/package.xml
 RUN apt-get update && \

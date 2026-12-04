@@ -1,0 +1,11 @@
+builtin_interfaces/Time stamp
+uint8 sequence
+uint8 state
+bool homed
+bool distance_valid
+bool distance_fresh
+int32 distance_mm
+int32 encoder_counts
+float64 encoder_mm
+uint32 sensor_diagnostic
+uint8 sensor_flags
